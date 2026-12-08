@@ -276,6 +276,10 @@ class HarnessEngine:
         else:
             raise HarnessError(f"harness 步骤不支持的动作: {action}（shell 等非白名单动作被禁止）")
 
+        if rec["result"].get("ok") is False:
+            rec.update(ok=False, error=rec["result"].get("error") or f"动作失败: {action}")
+            return rec
+
         # 等待语义（动作后）
         then_wait = step.get("then_wait")
         if isinstance(then_wait, dict) and then_wait.get("selector"):
@@ -336,6 +340,8 @@ class HarnessEngine:
             except HarnessError as ex:
                 rec = {"step": i, "action": step.get("action"), "ok": False, "error": str(ex)}
                 fail = (i, step, ex)
+            if fail is None and rec.get("ok") is False:
+                fail = (i, step, HarnessError(rec.get("error") or f"步骤 {i} 失败"))
             if self.shot_dir and not dry_run:
                 rec["screenshot"] = self._shot(f"{tool_name}_s{i}")
             if self.transcript:
